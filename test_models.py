@@ -7,6 +7,7 @@ from scipy.stats import pearsonr
 
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
+    accuracy_score,
     mean_absolute_error,
     mean_squared_error
 )
@@ -88,7 +89,21 @@ print(f"Test reviews: {len(X_rating_test)}")
 def evaluate_model(model_name, predictions):
 
     # Round predictions and restrict ratings to 1-10
-    predictions = predictions.round().clip(1, 10)
+    predictions = pd.Series(
+        predictions,
+        index=y_rating_test.index
+    ).round().clip(1, 10)
+
+    # Calculate exact-match accuracy
+    accuracy = accuracy_score(
+        y_rating_test,
+        predictions
+    )
+
+    # Calculate within-1 accuracy
+    within_1_accuracy = (
+        abs(y_rating_test - predictions) <= 1
+    ).mean()
 
     mae = mean_absolute_error(
         y_rating_test,
@@ -107,6 +122,8 @@ def evaluate_model(model_name, predictions):
 
     return {
         "Model": model_name,
+        "Accuracy": accuracy,
+        "Within 1 Accuracy": within_1_accuracy,
         "MAE": mae,
         "MSE": mse,
         "Pearson": pearson
@@ -182,17 +199,25 @@ results.append(
     )
 )
 
-
 # --------------------------------------------------
 # Display and save results
 # --------------------------------------------------
 
 results_df = pd.DataFrame(results)
 
-# Round displayed metrics
+# Convert accuracy metrics to percentages
+results_df["Accuracy"] = (results_df["Accuracy"] * 100).round(2)
+results_df["Within 1 Accuracy"] = (results_df["Within 1 Accuracy"] * 100).round(2)
+
+# Round remaining metrics
 results_df[["MAE", "MSE", "Pearson"]] = results_df[
     ["MAE", "MSE", "Pearson"]
 ].round(4)
+
+# Add percentage signs for display
+display_df = results_df.copy()
+display_df["Accuracy"] = display_df["Accuracy"].astype(str) + "%"
+display_df["Within 1 Accuracy"] = display_df["Within 1 Accuracy"].astype(str) + "%"
 
 results_df.to_csv(
     OUTPUT_FILE,
@@ -200,9 +225,9 @@ results_df.to_csv(
 )
 
 print("\n========== THREE MODEL COMPARISON ==========")
-print(f"Random seed: 12")
+print("Random seed: 12")
 print(f"Test reviews: {len(X_rating_test)}")
 print()
-print(results_df.to_string(index=False))
+print(display_df.to_string(index=False))
 
 print(f"\nResults saved to: {OUTPUT_FILE}")
