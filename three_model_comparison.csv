@@ -1,4 +1,4 @@
-Model,Accuracy,Within 1 Accuracy,MAE,MSE,Pearson
-TF-IDF + SVR,25.17,61.75,1.4055,3.589,0.8025
-Naive Bayes + Linear Regression,9.7,35.35,2.042,5.8745,0.6456
-VADER + Linear Regression,16.88,37.57,2.1788,7.3948,0.5156
+Model,Accuracy,Within 1,Within 2,MAE,MSE,Pearson
+Naive Bayes + Linear Regression,10.40% ± 0.45%,36.72% ± 0.82%,67.98% ± 1.07%,2.0076 ± 0.0308,5.7441 ± 0.1869,0.6617 ± 0.0145
+TF-IDF + SVR,29.20% ± 2.33%,63.58% ± 1.22%,84.09% ± 0.65%,1.3323 ± 0.0429,3.4016 ± 0.1150,0.8167 ± 0.0083
+VADER + Linear Regression,16.32% ± 0.68%,36.90% ± 0.97%,58.81% ± 0.74%,2.2212 ± 0.0335,7.6577 ± 0.1828,0.4975 ± 0.0138

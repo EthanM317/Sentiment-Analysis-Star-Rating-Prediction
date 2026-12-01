@@ -249,6 +249,7 @@ summary = results_df.groupby("Model")[metric_columns].agg(
 )
 
 
+
 # --------------------------------------------------
 # Format and display results
 # --------------------------------------------------
@@ -257,11 +258,23 @@ print("\n========== THREE MODEL COMPARISON ==========")
 print(f"Number of experiments: {len(RANDOM_SEEDS)}")
 print("Random seeds:", RANDOM_SEEDS)
 
+# Table headers
+headers = [
+    "Model",
+    "Accuracy",
+    "Within 1",
+    "Within 2",
+    "MAE",
+    "MSE",
+    "Pearson"
+]
+
+# Format each row
 display_rows = []
 
 for model_name in summary.index:
 
-    row = {"Model": model_name}
+    row = [model_name]
 
     for metric in metric_columns:
 
@@ -271,36 +284,65 @@ for model_name in summary.index:
         if "Accuracy" in metric:
             mean_value *= 100
             std_value *= 100
-            row[metric] = f"{mean_value:.2f}% ± {std_value:.2f}%"
-
+            row.append(f"{mean_value:.2f}% ± {std_value:.2f}%")
         else:
-            row[metric] = f"{mean_value:.4f} ± {std_value:.4f}"
+            row.append(f"{mean_value:.4f} ± {std_value:.4f}")
 
     display_rows.append(row)
 
 
-display_df = pd.DataFrame(display_rows)
+# Calculate column widths
+column_widths = []
 
-print("\nMean ± Standard Deviation:")
-print(display_df.to_string(index=False))
+for i, header in enumerate(headers):
+    max_width = max(
+        len(header),
+        max(len(row[i]) for row in display_rows)
+    )
+    column_widths.append(max_width)
+
+
+# Print table header
+header_line = " | ".join(
+    headers[i].ljust(column_widths[i])
+    for i in range(len(headers))
+)
+
+separator_line = "-+-".join(
+    "-" * width for width in column_widths
+)
+
+print("\nMean ± Standard Deviation:\n")
+print(header_line)
+print(separator_line)
+
+# Print table rows
+for row in display_rows:
+    print(
+        " | ".join(
+            row[i].ljust(column_widths[i])
+            for i in range(len(headers))
+        )
+    )
 
 
 # --------------------------------------------------
 # Save results
 # --------------------------------------------------
 
+# Save formatted summary table
+display_df = pd.DataFrame(display_rows, columns=headers)
+
 display_df.to_csv(
     OUTPUT_FILE,
     index=False
 )
 
-# Also save individual experiment results
-INDIVIDUAL_RESULTS_FILE = ROOT_DIR / "three_model_individual_results.csv"
-
+# Save individual experiment results
 results_df.to_csv(
-    INDIVIDUAL_RESULTS_FILE,
+    ROOT_DIR / "three_model_individual_results.csv",
     index=False
 )
 
 print(f"\nSummary saved to: {OUTPUT_FILE}")
-print(f"Individual results saved to: {INDIVIDUAL_RESULTS_FILE}")
+print(f"Individual results saved to: {ROOT_DIR / 'three_model_individual_results.csv'}")
