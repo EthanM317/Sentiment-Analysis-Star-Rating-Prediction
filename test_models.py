@@ -1,6 +1,8 @@
 
 import pandas as pd
 import pickle
+import numpy as np
+
 from pathlib import Path
 
 from scipy.stats import pearsonr
@@ -11,8 +13,6 @@ from sklearn.metrics import (
     mean_absolute_error,
     mean_squared_error
 )
-
-from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 
 # --------------------------------------------------
@@ -28,6 +28,13 @@ NAIVE_BAYES_MODEL_FILE = ROOT_DIR / "model-NaiveBayes.cache"
 VADER_MODEL_FILE = ROOT_DIR / "model-VADER.cache"
 
 OUTPUT_FILE = ROOT_DIR / "three_model_comparison.csv"
+
+
+# --------------------------------------------------
+# Experiment settings
+# --------------------------------------------------
+
+RANDOM_SEEDS = [12, 17, 21, 42, 100]
 
 
 # --------------------------------------------------
@@ -56,178 +63,244 @@ vader_rating_model = vader_data["rating_model"]
 
 
 # --------------------------------------------------
-# Load and split the rating dataset
+# Load rating dataset
 # --------------------------------------------------
 
 print("Loading rating dataset...", flush=True)
 
 rating_df = pd.read_csv(RATING_DATASET)
 
-rating_df = rating_df.sample(
-    n=40000,
-    random_state=12
-)
-
-X_rating = rating_df["review"].fillna("")
-y_rating = rating_df["rating"]
-
-# 90% remaining, 10% test
-X_rating_train, X_rating_test, y_rating_train, y_rating_test = train_test_split(
-    X_rating,
-    y_rating,
-    test_size=0.10,
-    random_state=12
-)
-
-print(f"Test reviews: {len(X_rating_test)}")
-
 
 # --------------------------------------------------
 # Evaluation function
 # --------------------------------------------------
 
-def evaluate_model(model_name, predictions):
+def evaluate_model(model_name, predictions, actual):
 
     # Round predictions and restrict ratings to 1-10
     predictions = pd.Series(
-        predictions,
-        index=y_rating_test.index
-    ).round().clip(1, 10)
-
-    # Calculate exact-match accuracy
-    accuracy = accuracy_score(
-        y_rating_test,
         predictions
+    ).round().clip(1, 10).astype(int)
+
+    actual = np.asarray(actual)
+    predicted = predictions.to_numpy()
+
+    # Exact-match accuracy
+    accuracy = accuracy_score(
+        actual,
+        predicted
     )
 
-    # Calculate within-1 accuracy
+    # Within-1 accuracy
     within_1_accuracy = (
-        abs(y_rating_test - predictions) <= 1
+        np.abs(actual - predicted) <= 1
     ).mean()
 
-    mae = mean_absolute_error(
-        y_rating_test,
-        predictions
-    )
+    # Within-2 accuracy
+    within_2_accuracy = (
+        np.abs(actual - predicted) <= 2
+    ).mean()
 
-    mse = mean_squared_error(
-        y_rating_test,
-        predictions
-    )
+    # Regression metrics
+    mae = mean_absolute_error(actual, predicted)
 
-    pearson, p_value = pearsonr(
-        y_rating_test,
-        predictions
-    )
+    mse = mean_squared_error(actual, predicted)
+
+    pearson = pearsonr(actual, predicted).statistic
 
     return {
         "Model": model_name,
         "Accuracy": accuracy,
         "Within 1 Accuracy": within_1_accuracy,
+        "Within 2 Accuracy": within_2_accuracy,
         "MAE": mae,
         "MSE": mse,
         "Pearson": pearson
     }
 
 
-results = []
-
-
 # --------------------------------------------------
-# 1. TF-IDF + SVR
+# Run experiments using different random seeds
 # --------------------------------------------------
 
-print("\nEvaluating TF-IDF + SVR...", flush=True)
+all_results = []
 
-baseline_predictions = baseline_model.predict(X_rating_test)
+for seed in RANDOM_SEEDS:
 
-results.append(
-    evaluate_model(
-        "TF-IDF + SVR",
-        baseline_predictions
+    print(f"\n========== RANDOM SEED {seed} ==========", flush=True)
+
+    # Sample 40,000 reviews using the current seed
+    sample_df = rating_df.sample(
+        n=40000,
+        random_state=seed
     )
-)
 
+    X_rating = sample_df["review"].fillna("")
+    y_rating = sample_df["rating"]
 
-# --------------------------------------------------
-# 2. Naive Bayes + Linear Regression
-# --------------------------------------------------
-
-print("Evaluating Naive Bayes + Linear Regression...", flush=True)
-
-positive_index = list(nb_sentiment_model.classes_).index("positive")
-
-nb_features = nb_sentiment_model.predict_proba(
-    X_rating_test
-)[:, positive_index]
-
-nb_predictions = nb_rating_model.predict(
-    pd.DataFrame({
-        "positive_probability": nb_features
-    })
-)
-
-results.append(
-    evaluate_model(
-        "Naive Bayes + Linear Regression",
-        nb_predictions
+    # Split into 90% training and 10% testing
+    X_rating_train, X_rating_test, y_rating_train, y_rating_test = train_test_split(
+        X_rating,
+        y_rating,
+        test_size=0.10,
+        random_state=seed
     )
-)
+
+    print(f"Test reviews: {len(X_rating_test)}")
+
+    # --------------------------------------------------
+    # 1. TF-IDF + SVR
+    # --------------------------------------------------
+
+    print("Evaluating TF-IDF + SVR...", flush=True)
+
+    baseline_predictions = baseline_model.predict(
+        X_rating_test
+    )
+
+    all_results.append(
+        {
+            "Seed": seed,
+            **evaluate_model(
+                "TF-IDF + SVR",
+                baseline_predictions,
+                y_rating_test
+            )
+        }
+    )
+
+    # --------------------------------------------------
+    # 2. Naive Bayes + Linear Regression
+    # --------------------------------------------------
+
+    print("Evaluating Naive Bayes + Linear Regression...", flush=True)
+
+    positive_index = list(
+        nb_sentiment_model.classes_
+    ).index("positive")
+
+    nb_features = nb_sentiment_model.predict_proba(
+        X_rating_test
+    )[:, positive_index]
+
+    nb_predictions = nb_rating_model.predict(
+        pd.DataFrame({
+            "positive_probability": nb_features
+        })
+    )
+
+    all_results.append(
+        {
+            "Seed": seed,
+            **evaluate_model(
+                "Naive Bayes + Linear Regression",
+                nb_predictions,
+                y_rating_test
+            )
+        }
+    )
+
+    # --------------------------------------------------
+    # 3. VADER + Linear Regression
+    # --------------------------------------------------
+
+    print("Evaluating VADER + Linear Regression...", flush=True)
+
+    vader_features = [
+        vader_sentiment_model.polarity_scores(review)["compound"]
+        for review in X_rating_test
+    ]
+
+    vader_predictions = vader_rating_model.predict(
+        pd.DataFrame({
+            "compound_score": vader_features
+        })
+    )
+
+    all_results.append(
+        {
+            "Seed": seed,
+            **evaluate_model(
+                "VADER + Linear Regression",
+                vader_predictions,
+                y_rating_test
+            )
+        }
+    )
 
 
 # --------------------------------------------------
-# 3. VADER + Linear Regression
+# Calculate mean and standard deviation
 # --------------------------------------------------
 
-print("Evaluating VADER + Linear Regression...", flush=True)
+results_df = pd.DataFrame(all_results)
 
-vader_features = [
-    vader_sentiment_model.polarity_scores(review)["compound"]
-    for review in X_rating_test
+metric_columns = [
+    "Accuracy",
+    "Within 1 Accuracy",
+    "Within 2 Accuracy",
+    "MAE",
+    "MSE",
+    "Pearson"
 ]
 
-vader_predictions = vader_rating_model.predict(
-    pd.DataFrame({
-        "compound_score": vader_features
-    })
+summary = results_df.groupby("Model")[metric_columns].agg(
+    ["mean", "std"]
 )
 
-results.append(
-    evaluate_model(
-        "VADER + Linear Regression",
-        vader_predictions
-    )
-)
 
 # --------------------------------------------------
-# Display and save results
+# Format and display results
 # --------------------------------------------------
 
-results_df = pd.DataFrame(results)
+print("\n========== THREE MODEL COMPARISON ==========")
+print(f"Number of experiments: {len(RANDOM_SEEDS)}")
+print("Random seeds:", RANDOM_SEEDS)
 
-# Convert accuracy metrics to percentages
-results_df["Accuracy"] = (results_df["Accuracy"] * 100).round(2)
-results_df["Within 1 Accuracy"] = (results_df["Within 1 Accuracy"] * 100).round(2)
+display_rows = []
 
-# Round remaining metrics
-results_df[["MAE", "MSE", "Pearson"]] = results_df[
-    ["MAE", "MSE", "Pearson"]
-].round(4)
+for model_name in summary.index:
 
-# Add percentage signs for display
-display_df = results_df.copy()
-display_df["Accuracy"] = display_df["Accuracy"].astype(str) + "%"
-display_df["Within 1 Accuracy"] = display_df["Within 1 Accuracy"].astype(str) + "%"
+    row = {"Model": model_name}
 
-results_df.to_csv(
+    for metric in metric_columns:
+
+        mean_value = summary.loc[model_name, (metric, "mean")]
+        std_value = summary.loc[model_name, (metric, "std")]
+
+        if "Accuracy" in metric:
+            mean_value *= 100
+            std_value *= 100
+            row[metric] = f"{mean_value:.2f}% ± {std_value:.2f}%"
+
+        else:
+            row[metric] = f"{mean_value:.4f} ± {std_value:.4f}"
+
+    display_rows.append(row)
+
+
+display_df = pd.DataFrame(display_rows)
+
+print("\nMean ± Standard Deviation:")
+print(display_df.to_string(index=False))
+
+
+# --------------------------------------------------
+# Save results
+# --------------------------------------------------
+
+display_df.to_csv(
     OUTPUT_FILE,
     index=False
 )
 
-print("\n========== THREE MODEL COMPARISON ==========")
-print("Random seed: 12")
-print(f"Test reviews: {len(X_rating_test)}")
-print()
-print(display_df.to_string(index=False))
+# Also save individual experiment results
+INDIVIDUAL_RESULTS_FILE = ROOT_DIR / "three_model_individual_results.csv"
 
-print(f"\nResults saved to: {OUTPUT_FILE}")
+results_df.to_csv(
+    INDIVIDUAL_RESULTS_FILE,
+    index=False
+)
+
+print(f"\nSummary saved to: {OUTPUT_FILE}")
+print(f"Individual results saved to: {INDIVIDUAL_RESULTS_FILE}")
