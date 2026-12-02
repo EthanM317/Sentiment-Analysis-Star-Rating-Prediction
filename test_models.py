@@ -129,22 +129,14 @@ for seed in RANDOM_SEEDS:
 
     print(f"\n========== RANDOM SEED {seed} ==========", flush=True)
 
-    # Sample 40,000 reviews using the current seed
-    sample_df = rating_df.sample(
-        n=40000,
+  # Sample 4,000 test reviews using the current seed
+    test_df = rating_df.sample(
+        n=4000,
         random_state=seed
     )
 
-    X_rating = sample_df["review"].fillna("")
-    y_rating = sample_df["rating"]
-
-    # Split into 90% training and 10% testing
-    X_rating_train, X_rating_test, y_rating_train, y_rating_test = train_test_split(
-        X_rating,
-        y_rating,
-        test_size=0.10,
-        random_state=seed
-    )
+    X_rating_test = test_df["review"].fillna("")
+    y_rating_test = test_df["rating"]
 
     print(f"Test reviews: {len(X_rating_test)}")
 
