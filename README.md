@@ -2,47 +2,32 @@
 Final Project for CSCI 3052U
 
 
-## How to Use
+## Setup
 
 - Clone repository:
 
 `git clone https://github.com/EthanM317/Sentiment-Analysis-Star-Rating-Prediction.git`
 
-- Download [IMDB movie reviews grouped by ratings](https://www.kaggle.com/datasets/mlopssss/imdb-movie-reviews-grouped-by-ratings?resource=download) and place .csv files into project root
+- Download [IMDB movie reviews grouped by ratings](https://www.kaggle.com/datasets/mlopssss/imdb-movie-reviews-grouped-by-ratings?resource=download) and [IMDB Dataset of 50K Movie Reviews](https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews), place .csv files in project root
 
 
-- Create a local python environment and install the dependencies
-
-`python3 -m venv .venv`
-
-`source .venv/ac` Or `.venv\Scripts\activate.bat`
+- Install the dependencies
 
 `pip install -r requirements.txt`
 
-
-
-- Combine .csv data files into one file:
+- Combine IMDB movie reviews grouped by ratings .csv data files into one file:
 
 `python initial-eda.py`
 
+## Testing Models
+- Generate main results table
+  `python test_models.py`
+## Retraining Models
+- Retraining a model will automatically overwrite its existing .cache file
+- Run appropriate command for the model you want to retrain:
+- TF-IDF Baseline: `python baseline.py`
+- VADER Baseline: `python VADER.py`
+- Naive-Bayes + Linear Regression: `python model.py`
+- Naive-Bayes + Polynomial Regression`python model-polynomial.py`
+- Naive-Bayes + Random Forest Regressor `python model-randomForest.py`
 
-### Baseline
-Train and evaluate model:
-`python baseline.py`
-
-Once the model is trained it will be saved in baseline-model.cache. You can use `what-rating-baseline.py` to make a prediction on any piece of text. 
-
-`python what-rating-baseline.py "This movie is amazing!"`
-
-
-### Our Model
-
-
-- Download [IMDB Dataset of 50K Movie Reviews](https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews) and place the csv in the repositories root directory.
-
-Train and evaluate model:
-`python model.py`
-
-Once the model is trained it will be saved in baseline-model.cache. You can use `what-rating.py` to make a prediction on any piece of text.
-
-`python what-rating.py "This movie is garbage!"`
