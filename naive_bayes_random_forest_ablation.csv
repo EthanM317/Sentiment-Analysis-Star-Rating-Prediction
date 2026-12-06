@@ -1,0 +1,3 @@
+model,mae,mse,pearson,p_value
+positive_probability,1.878,5.217,0.6938031749408642,0.0
+binary_sentiment,2.06325,6.02775,0.6329141178370876,0.0

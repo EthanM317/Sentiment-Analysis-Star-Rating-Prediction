@@ -6,7 +6,7 @@ from pathlib import Path
 from scipy.stats import pearsonr
 
 from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LinearRegression
+from sklearn.base import clone
 
 from sklearn.metrics import (
     mean_absolute_error,
@@ -19,10 +19,10 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 # Input files
 DATASET_FILE = ROOT_DIR / "imdb_ratings.csv"
-MODEL_FILE = ROOT_DIR / "model-NaiveBayes.cache"
+MODEL_FILE = ROOT_DIR / "model-NaiveBayes-RandomForest.cache"
 
 # Output file
-OUTPUT_FILE = ROOT_DIR / "naive_bayes_ablation.csv"
+OUTPUT_FILE = ROOT_DIR / "naive_bayes_random_forest_ablation.csv"
 
 
 # --------------------------------------------------
@@ -74,7 +74,7 @@ if __name__ == "__main__":
         random_state=12
     )
 
-    X_rating = rating_df["review"]
+    X_rating = rating_df["review"].fillna("")
     y_rating = rating_df["rating"]
 
     # Reproduce the original 70/20/10 split
@@ -120,7 +120,7 @@ if __name__ == "__main__":
         )[:, positive_index]
     })
 
-    # Use the original cached regression model
+    # Use the original cached Random Forest regression model
     original_results = evaluate_model(
         original_rating_model,
         X_test_probability,
@@ -139,26 +139,26 @@ if __name__ == "__main__":
     y_test_sentiment = sentiment_model.predict(X_test)
 
     # Convert sentiment classes into binary values
+    # Keep the same feature name as the original model
     X_train_binary = pd.DataFrame({
-        "sentiment": [
+        "positive_probability": [
             1 if sentiment == "positive" else 0
             for sentiment in y_train_sentiment
         ]
     })
 
     X_test_binary = pd.DataFrame({
-        "sentiment": [
+        "positive_probability": [
             1 if sentiment == "positive" else 0
             for sentiment in y_test_sentiment
         ]
     })
 
-    # Train a new regression model using binary features
-    binary_rating_model = LinearRegression(
-        fit_intercept=original_rating_model.fit_intercept,
-        positive=original_rating_model.positive
-    )
+    # Clone the original Random Forest model
+    # This preserves its selected hyperparameters
+    binary_rating_model = clone(original_rating_model)
 
+    # Train a new Random Forest regression model using binary features
     binary_rating_model.fit(
         X_train_binary,
         y_train

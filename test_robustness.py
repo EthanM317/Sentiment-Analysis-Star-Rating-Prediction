@@ -17,10 +17,10 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 # Input files
 DATASET_FILE = ROOT_DIR / "imdb_ratings.csv"
-MODEL_FILE = ROOT_DIR / "model-NaiveBayes.cache"
+MODEL_FILE = ROOT_DIR / "model-NaiveBayes-RandomForest.cache"
 
 # Output file
-OUTPUT_FILE = ROOT_DIR / "naive_bayes_robustness.csv"
+OUTPUT_FILE = ROOT_DIR / "naive_bayes_random_forest_robustness.csv"
 
 # Experiment settings
 TYPO_RATE = 0.10

@@ -1,0 +1,3 @@
+condition,mae,mse,pearson,p_value
+original,1.878,5.217,0.6938031749408642,0.0
+10_percent_typos,1.8915,5.3085,0.6870825333004622,0.0
