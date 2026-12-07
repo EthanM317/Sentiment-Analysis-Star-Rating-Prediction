@@ -1,47 +1,43 @@
+
 import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.feature_extraction.text import CountVectorizer
-from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
-from sklearn.metrics import accuracy_score, classification_report
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, mean_squared_error
-from scipy.stats import pearsonr
+from sklearn.ensemble import RandomForestRegressor
 
 import os
 import pickle
-import argparse
-
-
-
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Predict the rating of a review")
 
-    # 2. Add arguments
-    # Positional argument (Required by default)
-    parser.add_argument("review", type=str, help="The review text")
-    
-    args = parser.parse_args()
-    
-    if not os.path.exists("sentiment-model.cache"):
-        print("sentiment-model.cache does not exist. Did you forget to run \"model.py\" first?")
-        exit(0)
-    
-    if not os.path.exists("rating-model.cache"):
-        print("rating-model.cache does not exist. Did you forget to run \"model.py\" first?")
+    # Ask the user to enter a review
+    review = input("Enter a movie review: ")
+
+    # Check if the model cache exists
+    if not os.path.exists("model-NaiveBayes-RandomForest.cache"):
+        print("model-NaiveBayes-RandomForest.cache does not exist. Did you forget to run the model training script first?")
         exit(0)
 
+    # Load the cached models
+    with open("model-NaiveBayes-RandomForest.cache", "rb") as file:
+        cached_data = pickle.load(file)
 
-            
-    rating_model:LinearRegression = None
-    with open("rating-model.cache", "rb") as file:
-        rating_model = pickle.load(file)
-           
-    sentiment_model:Pipeline = None
-    with open("sentiment-model.cache", "rb") as file:
-        sentiment_model = pickle.load(file)
+    sentiment_model: Pipeline = cached_data["sentiment_model"]
+    rating_model: RandomForestRegressor = cached_data["rating_model"]
 
-    prob = sentiment_model.predict_proba([args.review])
-    rating = rating_model.predict([[prob[0, 1]]])
-    print(f"Probable rating: {round(rating[0])} out of 10 stars")
+    # Identify the positive sentiment class
+    positive_index = list(sentiment_model.classes_).index("positive")
+
+    # Predict positive sentiment probability
+    prob = sentiment_model.predict_proba([review])[:, positive_index]
+
+    # Predict the numerical rating using Random Forest
+    rating = rating_model.predict(
+        pd.DataFrame({
+            "positive_probability": prob
+        })
+    )
+
+    # Round and restrict the prediction to 1-10 stars
+    rating = round(rating[0])
+    rating = max(1, min(10, rating))
+
+    print(f"\nProbable rating: {rating} out of 10 stars")
